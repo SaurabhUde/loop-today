@@ -36,6 +36,9 @@ Paths are relative to `uhabits-android/src/main/`.
 
 Completed habits are hidden. Tap the count at the top right of the widget to show or hide them.
 
+Yes-or-no habits get a Skip button if Settings > Enable skip days is on. For measurable habits,
+Skip is in the number picker.
+
 The rows follow the sort order of the main screen. Sort by status there (tap it again to
 reverse) to list unfinished
 habits first.

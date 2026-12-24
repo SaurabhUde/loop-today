@@ -76,10 +76,11 @@ class WidgetReceiver : BroadcastReceiver() {
                             data.timestamp.unixTime
                         )
                     )
-                    controller.onToggleRepetition(
-                        data.habit,
-                        data.timestamp
-                    )
+                    if (intent.getBooleanExtra(EXTRA_SKIP, false)) {
+                        controller.onSkip(data.habit, data.timestamp)
+                    } else {
+                        controller.onToggleRepetition(data.habit, data.timestamp)
+                    }
                 }
                 ACTION_REMOVE_REPETITION -> {
                     Log.d(
@@ -117,6 +118,9 @@ class WidgetReceiver : BroadcastReceiver() {
         const val ACTION_REMOVE_REPETITION = "org.isoron.uhabits.ACTION_REMOVE_REPETITION"
         const val ACTION_TOGGLE_REPETITION = "org.isoron.uhabits.ACTION_TOGGLE_REPETITION"
         const val ACTION_UPDATE_WIDGETS_VALUE = "org.isoron.uhabits.ACTION_UPDATE_WIDGETS_VALUE"
+
+        /** Used with [ACTION_TOGGLE_REPETITION] to skip the day instead of toggling it. */
+        const val EXTRA_SKIP = "skip"
         private const val TAG = "WidgetReceiver"
         var lastReceivedIntent: Intent? = null
             private set

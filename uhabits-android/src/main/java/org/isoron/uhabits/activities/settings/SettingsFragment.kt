@@ -160,7 +160,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
         sharedPreferences: SharedPreferences,
         key: String?
     ) {
-        if (key == "pref_widget_opacity" && widgetUpdater != null) {
+        if ((key == "pref_widget_opacity" || key == "pref_skip_enabled") && widgetUpdater != null) {
             Log.d("SettingsFragment", "updating widgets")
             widgetUpdater!!.updateWidgets()
         }

@@ -21,6 +21,7 @@ package org.isoron.uhabits.widgets
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import androidx.core.content.ContextCompat
@@ -28,6 +29,7 @@ import org.isoron.platform.gui.toInt
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.ui.views.DarkTheme
+import org.isoron.uhabits.receivers.WidgetReceiver
 
 /** Provides the rows of [TodayWidgetProvider]. */
 class TodayWidgetService : RemoteViewsService() {
@@ -62,7 +64,10 @@ internal class TodayRemoteViewsFactory(
 
     override fun getViewAt(position: Int): RemoteViews? {
         val item = items.getOrNull(position) ?: return null
-        val factory = (context.applicationContext as HabitsApplication).component.pendingIntentFactory
+        val component = (context.applicationContext as HabitsApplication).component
+        val factory = component.pendingIntentFactory
+        // For measurable habits, the skip button is in the number picker
+        val canSkip = component.preferences.isSkipEnabled && !item.habit.isNumerical && !item.isDone
         val nameColor = if (item.isDone) R.color.white_aa else R.color.white
 
         return RemoteViews(context.packageName, R.layout.widget_today_row).apply {
@@ -71,6 +76,11 @@ internal class TodayRemoteViewsFactory(
             setTextViewText(R.id.todayRowName, item.habit.name)
             setTextColor(R.id.todayRowName, ContextCompat.getColor(context, nameColor))
             setTextViewText(R.id.todayRowProgress, item.progress)
+            setViewVisibility(R.id.todayRowSkip, if (canSkip) View.VISIBLE else View.GONE)
+            setOnClickFillInIntent(
+                R.id.todayRowSkip,
+                factory.showHabitFillIn(item.habit).putExtra(WidgetReceiver.EXTRA_SKIP, true)
+            )
             // No date is included, so that a tap always refers to the current day
             setOnClickFillInIntent(R.id.todayRow, factory.showHabitFillIn(item.habit))
         }

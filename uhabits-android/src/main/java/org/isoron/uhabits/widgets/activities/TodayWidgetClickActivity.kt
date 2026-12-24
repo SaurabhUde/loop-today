@@ -61,6 +61,10 @@ class TodayWidgetClickActivity : Activity() {
                 Intent(this, WidgetReceiver::class.java).apply {
                     action = WidgetReceiver.ACTION_TOGGLE_REPETITION
                     data = intent.data
+                    putExtra(
+                        WidgetReceiver.EXTRA_SKIP,
+                        intent.getBooleanExtra(WidgetReceiver.EXTRA_SKIP, false)
+                    )
                 }
             )
         }

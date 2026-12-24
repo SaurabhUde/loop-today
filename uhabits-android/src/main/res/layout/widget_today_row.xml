@@ -54,4 +54,20 @@
         android:maxLines="1"
         android:textColor="@color/white_aa"
         android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/todayRowSkip"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginEnd="-16dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:gravity="center"
+        android:maxLines="1"
+        android:minWidth="48dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="@string/skip_day"
+        android:textColor="@color/white_aa"
+        android:textSize="13sp"
+        android:visibility="gone" />
 </LinearLayout>
