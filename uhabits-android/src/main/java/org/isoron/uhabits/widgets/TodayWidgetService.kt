@@ -18,6 +18,7 @@
  */
 package org.isoron.uhabits.widgets
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
@@ -31,11 +32,18 @@ import org.isoron.uhabits.core.ui.views.DarkTheme
 /** Provides the rows of [TodayWidgetProvider]. */
 class TodayWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
-        TodayRemoteViewsFactory(applicationContext)
+        TodayRemoteViewsFactory(
+            applicationContext,
+            intent.getIntExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_ID,
+                AppWidgetManager.INVALID_APPWIDGET_ID
+            )
+        )
 }
 
 internal class TodayRemoteViewsFactory(
-    private val context: Context
+    private val context: Context,
+    private val widgetId: Int
 ) : RemoteViewsService.RemoteViewsFactory {
 
     private var items: List<TodayWidgetItem> = emptyList()
@@ -46,7 +54,8 @@ internal class TodayRemoteViewsFactory(
     override fun onDestroy() = Unit
 
     override fun onDataSetChanged() {
-        items = TodayWidgetItem.loadAll(context)
+        val showCompleted = TodayWidgetProvider.isCompletedVisible(context, widgetId)
+        items = TodayWidgetItem.loadAll(context).filter { showCompleted || !it.isDone }
     }
 
     override fun getCount(): Int = items.size

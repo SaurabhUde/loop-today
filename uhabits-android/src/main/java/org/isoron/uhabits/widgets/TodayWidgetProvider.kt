@@ -42,6 +42,26 @@ import java.util.TimeZone
  */
 class TodayWidgetProvider : AppWidgetProvider() {
 
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_TOGGLE_COMPLETED) {
+            val id = intent.getIntExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_ID,
+                AppWidgetManager.INVALID_APPWIDGET_ID
+            )
+            if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
+            setCompletedVisible(context, id, !isCompletedVisible(context, id))
+            onUpdate(context, AppWidgetManager.getInstance(context), intArrayOf(id))
+        } else {
+            super.onReceive(context, intent)
+        }
+    }
+
+    override fun onDeleted(context: Context, widgetIds: IntArray) {
+        val editor = getStorage(context).edit()
+        for (id in widgetIds) editor.remove(getKey(id))
+        editor.apply()
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, widgetIds: IntArray) {
         val items = TodayWidgetItem.loadAll(context)
         for (id in widgetIds) {
@@ -55,6 +75,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
         widgetId: Int,
         items: List<TodayWidgetItem>
     ): RemoteViews {
+        val showCompleted = isCompletedVisible(context, widgetId)
         val component = (context.applicationContext as HabitsApplication).component
         val factory = component.pendingIntentFactory
 
@@ -76,9 +97,15 @@ class TodayWidgetProvider : AppWidgetProvider() {
         return RemoteViews(context.packageName, R.layout.widget_today).apply {
             setInt(R.id.todayWidgetBackground, "setImageAlpha", component.preferences.widgetOpacity)
             setTextViewText(R.id.todayWidgetDate, formatToday())
-            setTextViewText(
-                R.id.todayWidgetCount,
+            val count =
                 context.getString(R.string.today_widget_count, items.count { it.isDone }, items.size)
+            setTextViewText(R.id.todayWidgetCount, if (showCompleted) "$count  ▴" else "$count  ▾")
+            setOnClickPendingIntent(R.id.todayWidgetCount, toggleCompletedIntent(context, widgetId))
+            setTextViewText(
+                R.id.todayWidgetEmpty,
+                context.getString(
+                    if (items.isEmpty()) R.string.no_habits else R.string.no_habits_left_to_do
+                )
             )
             setOnClickPendingIntent(R.id.todayWidgetHeader, factory.showHabitList())
             setRemoteAdapter(R.id.todayWidgetList, listIntent)
@@ -87,11 +114,40 @@ class TodayWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    private fun toggleCompletedIntent(context: Context, widgetId: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            widgetId,
+            Intent(context, TodayWidgetProvider::class.java).apply {
+                action = ACTION_TOGGLE_COMPLETED
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
     private fun formatToday(): String {
         val locale = Locale.getDefault()
         val pattern = DateFormat.getBestDateTimePattern(locale, "EEEdMMM")
         val format = SimpleDateFormat(pattern, locale)
         format.timeZone = TimeZone.getTimeZone("GMT")
         return format.format(DateUtils.getTodayWithOffset().toJavaDate())
+    }
+
+    companion object {
+        private const val ACTION_TOGGLE_COMPLETED = "org.isoron.uhabits.ACTION_TODAY_TOGGLE_COMPLETED"
+
+        /** Change this to true to list completed habits in newly added widgets. */
+        private const val SHOW_COMPLETED_BY_DEFAULT = false
+
+        fun isCompletedVisible(context: Context, widgetId: Int): Boolean =
+            getStorage(context).getBoolean(getKey(widgetId), SHOW_COMPLETED_BY_DEFAULT)
+
+        private fun setCompletedVisible(context: Context, widgetId: Int, visible: Boolean) =
+            getStorage(context).edit().putBoolean(getKey(widgetId), visible).apply()
+
+        private fun getStorage(context: Context) =
+            context.getSharedPreferences("today_widget", Context.MODE_PRIVATE)
+
+        private fun getKey(widgetId: Int) = "show-completed-$widgetId"
     }
 }

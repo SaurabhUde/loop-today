@@ -28,11 +28,13 @@ Paths are relative to `uhabits-android/src/main/`.
 | What | File |
 | --- | --- |
 | Which habits appear, what counts as done | `java/org/isoron/uhabits/widgets/TodayWidgetItem.kt` |
-| Header text | `java/org/isoron/uhabits/widgets/TodayWidgetProvider.kt` |
+| Completed habits hidden or shown by default, header text | `java/org/isoron/uhabits/widgets/TodayWidgetProvider.kt` |
 | Row colors and icons | `java/org/isoron/uhabits/widgets/TodayWidgetService.kt` |
 | Layout, text sizes | `res/layout/widget_today.xml`, `res/layout/widget_today_row.xml` |
 | What a tap does | `java/org/isoron/uhabits/widgets/activities/TodayWidgetClickActivity.kt` |
 | Default widget size | `res/xml/widget_today_info.xml` |
+
+Completed habits are hidden. Tap the count at the top right of the widget to show or hide them.
 
 The rows follow the sort order of the main screen. Sort by status there (tap it again to
 reverse) to list unfinished
