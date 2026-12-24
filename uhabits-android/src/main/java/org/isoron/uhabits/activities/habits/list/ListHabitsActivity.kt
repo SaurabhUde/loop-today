@@ -114,6 +114,9 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
     }
 
     override fun onResume() {
+        // Reordering habits from the Today widget may have changed the sort order
+        val primaryOrder = appComponent.preferences.defaultPrimaryOrder
+        if (adapter.primaryOrder != primaryOrder) adapter.primaryOrder = primaryOrder
         adapter.refresh()
         screen.onAttached()
         rootView.postInvalidate()

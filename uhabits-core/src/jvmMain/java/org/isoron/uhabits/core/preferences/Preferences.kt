@@ -198,6 +198,11 @@ open class Preferences(private val storage: Storage) {
         set(value) {
             storage.putString("pref_widget_opacity", value.toString())
         }
+    var isTodayWidgetHidingCompleted: Boolean
+        get() = storage.getBoolean("pref_today_widget_hide_completed", true)
+        set(value) {
+            storage.putBoolean("pref_today_widget_hide_completed", value)
+        }
     var isSkipEnabled: Boolean
         get() = storage.getBoolean("pref_skip_enabled", false)
         set(value) {

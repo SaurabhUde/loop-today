@@ -236,6 +236,12 @@
     <string name="pref_animations_title">Disable animations</string>
     <string name="pref_animations_description">Disable confetti animation after adding a checkmark.</string>
     <string name="today_widget">Today\'s habits</string>
-    <string name="today_widget_count">%1$d of %2$d done</string>
+    <string name="today_widget_count">%1$d/%2$d done</string>
+    <string name="today_widget_hide_completed_title">Hide completed habits in widget</string>
+    <string name="today_widget_hide_completed_description">Done and skipped habits disappear from the Today\'s habits widget a few seconds after you tap them.</string>
+    <string name="today_widget_reorder">Reorder habits</string>
+    <string name="today_widget_finish_reordering">Finish reordering</string>
+    <string name="today_widget_move_up">Move up</string>
+    <string name="today_widget_move_down">Move down</string>
     <string name="loop_today" translatable="false">Loop Today</string>
 </resources>

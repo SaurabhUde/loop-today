@@ -37,6 +37,7 @@ import org.isoron.uhabits.core.models.Timestamp
 import org.isoron.uhabits.inject.AppContext
 import org.isoron.uhabits.receivers.ReminderReceiver
 import org.isoron.uhabits.receivers.WidgetReceiver
+import org.isoron.uhabits.widgets.TodayWidgetProvider
 import org.isoron.uhabits.widgets.activities.TodayWidgetClickActivity
 import javax.inject.Inject
 
@@ -210,6 +211,16 @@ class PendingIntentFactory
             0,
             Intent(context, TodayWidgetClickActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION
+            },
+            getIntentTemplateFlags()
+        )
+
+    fun todayWidgetMoveTemplate(): PendingIntent =
+        getBroadcast(
+            context,
+            0,
+            Intent(context, TodayWidgetProvider::class.java).apply {
+                action = TodayWidgetProvider.ACTION_MOVE
             },
             getIntentTemplateFlags()
         )

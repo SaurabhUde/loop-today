@@ -24,6 +24,7 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.habits.list.views.toShortString
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.utils.DateUtils
 
@@ -81,6 +82,14 @@ class TodayWidgetItem(val habit: Habit, val value: Int) {
             return habits
                 .filter { !it.isArchived }
                 .map { TodayWidgetItem(it, it.computedEntries.get(today).value) }
+        }
+
+        /** Swaps a habit with the active habit above it (offset -1) or below it (offset 1). */
+        fun move(habits: HabitList, habitId: Long, offset: Int) {
+            val active = habits.filter { !it.isArchived }
+            val from = active.indexOfFirst { it.id == habitId }
+            val target = active.getOrNull(from + offset)
+            if (from >= 0 && target != null) habits.reorder(active[from], target)
         }
     }
 }

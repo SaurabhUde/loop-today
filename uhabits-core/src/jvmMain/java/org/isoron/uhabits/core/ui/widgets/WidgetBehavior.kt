@@ -59,12 +59,6 @@ class WidgetBehavior @Inject constructor(
         notificationTray.cancel(habit)
     }
 
-    fun onSkip(habit: Habit, timestamp: Timestamp) {
-        val entry = habit.originalEntries.get(timestamp)
-        setValue(habit, timestamp, Entry.SKIP, entry.notes)
-        notificationTray.cancel(habit)
-    }
-
     fun onIncrement(habit: Habit, timestamp: Timestamp, amount: Int) {
         val entry = habit.computedEntries.get(timestamp)
         val currentValue = entry.value

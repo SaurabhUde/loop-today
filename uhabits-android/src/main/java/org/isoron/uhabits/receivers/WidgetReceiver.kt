@@ -27,6 +27,7 @@ import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.core.ui.widgets.WidgetBehavior
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.intents.IntentParser.CheckmarkIntentData
+import org.isoron.uhabits.widgets.TodayWidgetProvider
 
 /**
  * The Android BroadcastReceiver for Loop Habit Tracker.
@@ -76,11 +77,13 @@ class WidgetReceiver : BroadcastReceiver() {
                             data.timestamp.unixTime
                         )
                     )
-                    if (intent.getBooleanExtra(EXTRA_SKIP, false)) {
-                        controller.onSkip(data.habit, data.timestamp)
-                    } else {
-                        controller.onToggleRepetition(data.habit, data.timestamp)
+                    if (intent.getBooleanExtra(EXTRA_TODAY_WIDGET, false)) {
+                        TodayWidgetProvider.onHabitTapped(context, data.habit)
                     }
+                    controller.onToggleRepetition(
+                        data.habit,
+                        data.timestamp
+                    )
                 }
                 ACTION_REMOVE_REPETITION -> {
                     Log.d(
@@ -119,8 +122,8 @@ class WidgetReceiver : BroadcastReceiver() {
         const val ACTION_TOGGLE_REPETITION = "org.isoron.uhabits.ACTION_TOGGLE_REPETITION"
         const val ACTION_UPDATE_WIDGETS_VALUE = "org.isoron.uhabits.ACTION_UPDATE_WIDGETS_VALUE"
 
-        /** Used with [ACTION_TOGGLE_REPETITION] to skip the day instead of toggling it. */
-        const val EXTRA_SKIP = "skip"
+        /** Tells that the habit was tapped on the Today widget. */
+        const val EXTRA_TODAY_WIDGET = "todayWidget"
         private const val TAG = "WidgetReceiver"
         var lastReceivedIntent: Intent? = null
             private set

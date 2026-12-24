@@ -18,16 +18,23 @@
  */
 package org.isoron.uhabits.widgets
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
 import android.text.format.DateFormat
+import android.view.View
 import android.widget.RemoteViews
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
+import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.utils.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -43,23 +50,36 @@ import java.util.TimeZone
 class TodayWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_TOGGLE_COMPLETED) {
-            val id = intent.getIntExtra(
-                AppWidgetManager.EXTRA_APPWIDGET_ID,
-                AppWidgetManager.INVALID_APPWIDGET_ID
-            )
-            if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
-            setCompletedVisible(context, id, !isCompletedVisible(context, id))
-            onUpdate(context, AppWidgetManager.getInstance(context), intArrayOf(id))
-        } else {
-            super.onReceive(context, intent)
+        val widgetId = intent.getIntExtra(
+            AppWidgetManager.EXTRA_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID
+        )
+        when (intent.action) {
+            ACTION_TOGGLE_COMPLETED -> {
+                TodayWidgetState.toggleExpanded(widgetId)
+                scheduleReset(context)
+            }
+            ACTION_RESET -> TodayWidgetState.reset()
+            ACTION_TOGGLE_REORDER -> {
+                val isReordering = !isReordering(context, widgetId)
+                setReordering(context, widgetId, isReordering)
+                TodayWidgetState.reset()
+                if (isReordering) sortManually(context)
+            }
+            ACTION_MOVE -> {
+                val habitId = intent.getLongExtra(EXTRA_HABIT, -1)
+                val offset = intent.getIntExtra(EXTRA_OFFSET, 0)
+                if (offset != 0) {
+                    sortManually(context)
+                    TodayWidgetItem.move(getComponent(context).habitList, habitId, offset)
+                }
+            }
+            else -> {
+                super.onReceive(context, intent)
+                return
+            }
         }
-    }
-
-    override fun onDeleted(context: Context, widgetIds: IntArray) {
-        val editor = getStorage(context).edit()
-        for (id in widgetIds) editor.remove(getKey(id))
-        editor.apply()
+        updateAll(context)
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, widgetIds: IntArray) {
@@ -70,14 +90,33 @@ class TodayWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onDeleted(context: Context, widgetIds: IntArray) {
+        for (id in widgetIds) setReordering(context, id, false)
+    }
+
+    private fun updateAll(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val component = ComponentName(context, TodayWidgetProvider::class.java)
+        onUpdate(context, manager, manager.getAppWidgetIds(component))
+    }
+
+    private fun sortManually(context: Context) {
+        val component = getComponent(context)
+        component.preferences.defaultPrimaryOrder = HabitList.Order.BY_POSITION
+        if (component.habitList.primaryOrder != HabitList.Order.BY_POSITION) {
+            component.habitList.primaryOrder = HabitList.Order.BY_POSITION
+        }
+    }
+
     private fun buildViews(
         context: Context,
         widgetId: Int,
         items: List<TodayWidgetItem>
     ): RemoteViews {
-        val showCompleted = isCompletedVisible(context, widgetId)
-        val component = (context.applicationContext as HabitsApplication).component
+        val component = getComponent(context)
         val factory = component.pendingIntentFactory
+        val isReordering = isReordering(context, widgetId)
+        val isHidingCompleted = component.preferences.isTodayWidgetHidingCompleted
 
         val listIntent = Intent(context, TodayWidgetService::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
@@ -87,43 +126,64 @@ class TodayWidgetProvider : AppWidgetProvider() {
 
         // Toggling through a broadcast is seamless, but a broadcast receiver may not open the
         // number picker. Therefore, go through an activity if there are measurable habits.
-        val clickTemplate: PendingIntent =
-            if (items.any { it.habit.isNumerical }) {
-                factory.todayWidgetClickTemplate()
-            } else {
-                factory.toggleCheckmarkTemplate()
-            }
+        val clickTemplate: PendingIntent = when {
+            isReordering -> factory.todayWidgetMoveTemplate()
+            items.any { it.habit.isNumerical } -> factory.todayWidgetClickTemplate()
+            else -> factory.toggleCheckmarkTemplate()
+        }
+
+        var count =
+            context.getString(R.string.today_widget_count, items.count { it.isDone }, items.size)
+        if (isHidingCompleted) {
+            count += if (TodayWidgetState.isExpanded(widgetId)) "  ▴" else "  ▾"
+        }
 
         return RemoteViews(context.packageName, R.layout.widget_today).apply {
             setInt(R.id.todayWidgetBackground, "setImageAlpha", component.preferences.widgetOpacity)
+            setOnClickPendingIntent(R.id.todayWidgetHeader, factory.showHabitList())
             setTextViewText(R.id.todayWidgetDate, formatToday())
-            val count =
-                context.getString(R.string.today_widget_count, items.count { it.isDone }, items.size)
-            setTextViewText(R.id.todayWidgetCount, if (showCompleted) "$count  ▴" else "$count  ▾")
-            setOnClickPendingIntent(R.id.todayWidgetCount, toggleCompletedIntent(context, widgetId))
+
+            setTextViewText(R.id.todayWidgetCount, count)
+            setViewVisibility(R.id.todayWidgetCount, if (isReordering) View.GONE else View.VISIBLE)
+            setOnClickPendingIntent(
+                R.id.todayWidgetCount,
+                if (isHidingCompleted) {
+                    getBroadcast(context, widgetId, ACTION_TOGGLE_COMPLETED)
+                } else {
+                    factory.showHabitList()
+                }
+            )
+
+            setImageViewResource(
+                R.id.todayWidgetReorder,
+                if (isReordering) R.drawable.ic_today_check else R.drawable.ic_today_reorder
+            )
+            setContentDescription(
+                R.id.todayWidgetReorder,
+                context.getString(
+                    if (isReordering) {
+                        R.string.today_widget_finish_reordering
+                    } else {
+                        R.string.today_widget_reorder
+                    }
+                )
+            )
+            setOnClickPendingIntent(
+                R.id.todayWidgetReorder,
+                getBroadcast(context, widgetId, ACTION_TOGGLE_REORDER)
+            )
+
+            setRemoteAdapter(R.id.todayWidgetList, listIntent)
+            setPendingIntentTemplate(R.id.todayWidgetList, clickTemplate)
+            setEmptyView(R.id.todayWidgetList, R.id.todayWidgetEmpty)
             setTextViewText(
                 R.id.todayWidgetEmpty,
                 context.getString(
                     if (items.isEmpty()) R.string.no_habits else R.string.no_habits_left_to_do
                 )
             )
-            setOnClickPendingIntent(R.id.todayWidgetHeader, factory.showHabitList())
-            setRemoteAdapter(R.id.todayWidgetList, listIntent)
-            setEmptyView(R.id.todayWidgetList, R.id.todayWidgetEmpty)
-            setPendingIntentTemplate(R.id.todayWidgetList, clickTemplate)
         }
     }
-
-    private fun toggleCompletedIntent(context: Context, widgetId: Int): PendingIntent =
-        PendingIntent.getBroadcast(
-            context,
-            widgetId,
-            Intent(context, TodayWidgetProvider::class.java).apply {
-                action = ACTION_TOGGLE_COMPLETED
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-            },
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
 
     private fun formatToday(): String {
         val locale = Locale.getDefault()
@@ -134,20 +194,82 @@ class TodayWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private const val ACTION_TOGGLE_COMPLETED = "org.isoron.uhabits.ACTION_TODAY_TOGGLE_COMPLETED"
+        const val ACTION_MOVE = "org.isoron.uhabits.ACTION_TODAY_MOVE"
+        private const val ACTION_RESET = "org.isoron.uhabits.ACTION_TODAY_RESET"
+        private const val ACTION_TOGGLE_COMPLETED =
+            "org.isoron.uhabits.ACTION_TODAY_TOGGLE_COMPLETED"
+        private const val ACTION_TOGGLE_REORDER = "org.isoron.uhabits.ACTION_TODAY_TOGGLE_REORDER"
+        private const val EXTRA_HABIT = "habit"
+        private const val EXTRA_OFFSET = "offset"
 
-        /** Change this to true to list completed habits in newly added widgets. */
-        private const val SHOW_COMPLETED_BY_DEFAULT = false
+        /** How long completed habits stay visible after the last tap. Android's minimum is 5 s. */
+        private const val HIDE_DELAY_MILLIS = 5_000L
 
-        fun isCompletedVisible(context: Context, widgetId: Int): Boolean =
-            getStorage(context).getBoolean(getKey(widgetId), SHOW_COMPLETED_BY_DEFAULT)
+        /** Same, but after tapping the count to list all completed habits. */
+        private const val HIDE_DELAY_EXPANDED_MILLIS = 10_000L
 
-        private fun setCompletedVisible(context: Context, widgetId: Int, visible: Boolean) =
-            getStorage(context).edit().putBoolean(getKey(widgetId), visible).apply()
+        /** Must be called before the status of the habit changes. */
+        fun onHabitTapped(context: Context, habit: Habit) {
+            val order = TodayWidgetItem.loadAll(context).mapNotNull { it.habit.id }
+            TodayWidgetState.onHabitTapped(habit.id!!, order)
+            scheduleReset(context)
+        }
+
+        /** Returns the rows that the given widget should display now. */
+        fun getVisibleItems(context: Context, widgetId: Int): List<TodayWidgetItem> {
+            val items = TodayWidgetItem.loadAll(context)
+            if (isReordering(context, widgetId)) return items
+            val isHidingCompleted = getComponent(context).preferences.isTodayWidgetHidingCompleted
+            return TodayWidgetState.arrange(items, widgetId, isHidingCompleted)
+        }
+
+        fun getMoveFillIn(habit: Habit, offset: Int): Intent =
+            Intent().putExtra(EXTRA_HABIT, habit.id!!).putExtra(EXTRA_OFFSET, offset)
+
+        fun isReordering(context: Context, widgetId: Int): Boolean =
+            getStorage(context).getBoolean("reordering-$widgetId", false)
+
+        private fun setReordering(context: Context, widgetId: Int, value: Boolean) {
+            val editor = getStorage(context).edit()
+            if (value) {
+                editor.putBoolean("reordering-$widgetId", true)
+            } else {
+                editor.remove("reordering-$widgetId")
+            }
+            editor.apply()
+        }
+
+        /** Hides completed habits after a delay. Each call restarts the countdown. */
+        private fun scheduleReset(context: Context) {
+            val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val delay =
+                if (TodayWidgetState.isAnyExpanded) HIDE_DELAY_EXPANDED_MILLIS else HIDE_DELAY_MILLIS
+            val time = SystemClock.elapsedRealtime() + delay
+            val intent =
+                getBroadcast(context, AppWidgetManager.INVALID_APPWIDGET_ID, ACTION_RESET)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()) {
+                manager.setExact(AlarmManager.ELAPSED_REALTIME, time, intent)
+            } else {
+                manager.set(AlarmManager.ELAPSED_REALTIME, time, intent)
+            }
+        }
+
+        private fun getBroadcast(context: Context, widgetId: Int, action: String): PendingIntent =
+            PendingIntent.getBroadcast(
+                context,
+                widgetId,
+                Intent(context, TodayWidgetProvider::class.java).apply {
+                    this.action = action
+                    flags = Intent.FLAG_RECEIVER_FOREGROUND
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                },
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+
+        private fun getComponent(context: Context) =
+            (context.applicationContext as HabitsApplication).component
 
         private fun getStorage(context: Context) =
             context.getSharedPreferences("today_widget", Context.MODE_PRIVATE)
-
-        private fun getKey(widgetId: Int) = "show-completed-$widgetId"
     }
 }

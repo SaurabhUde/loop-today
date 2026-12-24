@@ -49,6 +49,7 @@ internal class TodayRemoteViewsFactory(
 ) : RemoteViewsService.RemoteViewsFactory {
 
     private var items: List<TodayWidgetItem> = emptyList()
+    private var isReordering = false
     private val theme = DarkTheme()
 
     override fun onCreate() = Unit
@@ -56,39 +57,59 @@ internal class TodayRemoteViewsFactory(
     override fun onDestroy() = Unit
 
     override fun onDataSetChanged() {
-        val showCompleted = TodayWidgetProvider.isCompletedVisible(context, widgetId)
-        items = TodayWidgetItem.loadAll(context).filter { showCompleted || !it.isDone }
+        isReordering = TodayWidgetProvider.isReordering(context, widgetId)
+        items = TodayWidgetProvider.getVisibleItems(context, widgetId)
     }
 
     override fun getCount(): Int = items.size
 
     override fun getViewAt(position: Int): RemoteViews? {
         val item = items.getOrNull(position) ?: return null
-        val component = (context.applicationContext as HabitsApplication).component
-        val factory = component.pendingIntentFactory
-        // For measurable habits, the skip button is in the number picker
-        val canSkip = component.preferences.isSkipEnabled && !item.habit.isNumerical && !item.isDone
-        val nameColor = if (item.isDone) R.color.white_aa else R.color.white
+        return if (isReordering) buildReorderRow(item, position) else buildRow(item)
+    }
 
+    private fun buildRow(item: TodayWidgetItem): RemoteViews {
+        val factory = (context.applicationContext as HabitsApplication).component.pendingIntentFactory
+        val nameColor = if (item.isDone) R.color.white_aa else R.color.white
         return RemoteViews(context.packageName, R.layout.widget_today_row).apply {
             setImageViewResource(R.id.todayRowIcon, item.iconId)
             setInt(R.id.todayRowIcon, "setColorFilter", theme.color(item.habit.color).toInt())
             setTextViewText(R.id.todayRowName, item.habit.name)
             setTextColor(R.id.todayRowName, ContextCompat.getColor(context, nameColor))
             setTextViewText(R.id.todayRowProgress, item.progress)
-            setViewVisibility(R.id.todayRowSkip, if (canSkip) View.VISIBLE else View.GONE)
-            setOnClickFillInIntent(
-                R.id.todayRowSkip,
-                factory.showHabitFillIn(item.habit).putExtra(WidgetReceiver.EXTRA_SKIP, true)
-            )
             // No date is included, so that a tap always refers to the current day
-            setOnClickFillInIntent(R.id.todayRow, factory.showHabitFillIn(item.habit))
+            setOnClickFillInIntent(
+                R.id.todayRow,
+                factory.showHabitFillIn(item.habit).putExtra(WidgetReceiver.EXTRA_TODAY_WIDGET, true)
+            )
         }
     }
 
+    private fun buildReorderRow(item: TodayWidgetItem, position: Int): RemoteViews =
+        RemoteViews(context.packageName, R.layout.widget_today_reorder_row).apply {
+            setTextViewText(R.id.todayReorderName, item.habit.name)
+            setTextColor(R.id.todayReorderName, theme.color(item.habit.color).toInt())
+            setViewVisibility(
+                R.id.todayReorderUp,
+                if (position > 0) View.VISIBLE else View.INVISIBLE
+            )
+            setViewVisibility(
+                R.id.todayReorderDown,
+                if (position < items.lastIndex) View.VISIBLE else View.INVISIBLE
+            )
+            setOnClickFillInIntent(
+                R.id.todayReorderUp,
+                TodayWidgetProvider.getMoveFillIn(item.habit, -1)
+            )
+            setOnClickFillInIntent(
+                R.id.todayReorderDown,
+                TodayWidgetProvider.getMoveFillIn(item.habit, 1)
+            )
+        }
+
     override fun getLoadingView(): RemoteViews? = null
 
-    override fun getViewTypeCount(): Int = 1
+    override fun getViewTypeCount(): Int = 2
 
     override fun getItemId(position: Int): Long = items.getOrNull(position)?.habit?.id ?: -1L
 
