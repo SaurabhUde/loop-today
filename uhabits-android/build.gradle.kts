@@ -44,8 +44,10 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        versionCode = 20302
-        versionName = "2.3.2"
+        // The build number is set by GitHub Actions, and shown in the About screen
+        val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+        versionCode = 2030200 + buildNumber
+        versionName = "2.3.2 (Today build $buildNumber)"
         minSdk = 28
         targetSdk = 36
         applicationId = "org.isoron.uhabits.today"

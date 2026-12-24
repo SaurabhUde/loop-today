@@ -110,6 +110,8 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
         screen.onDetached()
         adapter.cancelRefresh()
         dismissCurrentDialog()
+        // Sorting or dragging habits does not run any command, so widgets are not notified
+        appComponent.widgetUpdater.updateWidgets()
         super.onPause()
     }
 

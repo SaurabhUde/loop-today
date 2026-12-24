@@ -70,7 +70,7 @@ object TodayWidgetState {
         return items
             .sortedBy { order[it.habit.id] ?: Int.MAX_VALUE }
             .filter {
-                !it.isDone ||
+                !it.isHandled ||
                     !isHidingCompleted ||
                     widgetId in expandedWidgets ||
                     it.habit.id in tappedHabits

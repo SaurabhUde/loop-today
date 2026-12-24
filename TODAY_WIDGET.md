@@ -36,6 +36,8 @@ Paths are relative to `uhabits-android/src/main/`.
 | Default widget size | `res/xml/widget_today_info.xml` |
 
 Tap a habit to cycle through done, skipped (if Settings > Enable skip days is on) and not done.
+If Settings > Show question marks for missing data is on, not done splits into "no" (X) and
+"nothing entered" (?), and habits answered with "no" are hidden like completed ones.
 Measurable habits open the number picker. Completed habits disappear five seconds after the last
 tap; tap the count at the top to see them, or turn this off in Settings > Hide completed habits
 in widget.

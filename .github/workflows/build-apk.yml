@@ -22,13 +22,13 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :uhabits-android:assembleDebug --stacktrace
-          cp uhabits-android/build/outputs/apk/debug/*.apk loop-today.apk
+          cp uhabits-android/build/outputs/apk/debug/*.apk "loop-today-${{ github.run_number }}.apk"
 
       - name: Publish on the Releases page
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" loop-today.apk \
+          gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" "loop-today-${{ github.run_number }}.apk" \
             --target "${{ github.sha }}" \
             --title "Loop Today, build ${{ github.run_number }}" \
-            --notes "Download loop-today.apk below and open it on your phone."
+            --notes "Download the APK below and open it on your phone."

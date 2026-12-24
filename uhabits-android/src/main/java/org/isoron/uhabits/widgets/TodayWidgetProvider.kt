@@ -139,6 +139,14 @@ class TodayWidgetProvider : AppWidgetProvider() {
         }
 
         return RemoteViews(context.packageName, R.layout.widget_today).apply {
+            setImageViewResource(
+                R.id.todayWidgetBackground,
+                if (component.preferences.isPureBlackEnabled) {
+                    R.drawable.widget_today_background_black
+                } else {
+                    R.drawable.widget_today_background
+                }
+            )
             setInt(R.id.todayWidgetBackground, "setImageAlpha", component.preferences.widgetOpacity)
             setOnClickPendingIntent(R.id.todayWidgetHeader, factory.showHabitList())
             setTextViewText(R.id.todayWidgetDate, formatToday())

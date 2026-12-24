@@ -70,7 +70,7 @@ internal class TodayRemoteViewsFactory(
 
     private fun buildRow(item: TodayWidgetItem): RemoteViews {
         val factory = (context.applicationContext as HabitsApplication).component.pendingIntentFactory
-        val nameColor = if (item.isDone) R.color.white_aa else R.color.white
+        val nameColor = if (item.isHandled) R.color.white_aa else R.color.white
         return RemoteViews(context.packageName, R.layout.widget_today_row).apply {
             setImageViewResource(R.id.todayRowIcon, item.iconId)
             setInt(R.id.todayRowIcon, "setColorFilter", theme.color(item.habit.color).toInt())

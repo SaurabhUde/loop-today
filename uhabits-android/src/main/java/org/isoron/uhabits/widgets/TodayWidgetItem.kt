@@ -34,7 +34,17 @@ import org.isoron.uhabits.core.utils.DateUtils
  * To change which habits the widget shows, edit [loadAll]. To change what
  * counts as done, edit [isDone].
  */
-class TodayWidgetItem(val habit: Habit, val value: Int) {
+class TodayWidgetItem(
+    val habit: Habit,
+    val value: Int,
+    private val areQuestionMarksEnabled: Boolean
+) {
+    /** Nothing was entered today, and the user wants to tell that apart from "no" or zero. */
+    private val isMissing: Boolean = areQuestionMarksEnabled && value == Entry.UNKNOWN
+
+    /** The user explicitly answered "no". */
+    private val isFailed: Boolean =
+        areQuestionMarksEnabled && !habit.isNumerical && value == Entry.NO
 
     val isSkipped: Boolean = value == Entry.SKIP
 
@@ -46,7 +56,12 @@ class TodayWidgetItem(val habit: Habit, val value: Int) {
         else -> value / 1000.0 >= habit.targetValue
     }
 
+    /** Nothing is left to enter, so the habit can be hidden. */
+    val isHandled: Boolean = isDone || isFailed
+
     val iconId: Int = when {
+        isMissing -> R.drawable.ic_today_missing
+        isFailed -> R.drawable.ic_today_failed
         isSkipped -> R.drawable.ic_today_skipped
         // Nothing was entered today, but the habit's schedule is already satisfied
         !habit.isNumerical && value == Entry.YES_AUTO -> R.drawable.ic_today_not_due
@@ -58,7 +73,8 @@ class TodayWidgetItem(val habit: Habit, val value: Int) {
     val progress: String = when {
         !habit.isNumerical || isSkipped -> ""
         else -> {
-            val current = (value.coerceAtLeast(0) / 1000.0).toShortString()
+            val current =
+                if (isMissing) "?" else (value.coerceAtLeast(0) / 1000.0).toShortString()
             "$current / ${habit.targetValue.toShortString()} ${habit.unit}".trim()
         }
     }
@@ -81,7 +97,13 @@ class TodayWidgetItem(val habit: Habit, val value: Int) {
             val today = DateUtils.getTodayWithOffset()
             return habits
                 .filter { !it.isArchived }
-                .map { TodayWidgetItem(it, it.computedEntries.get(today).value) }
+                .map {
+                    TodayWidgetItem(
+                        habit = it,
+                        value = it.computedEntries.get(today).value,
+                        areQuestionMarksEnabled = prefs.areQuestionMarksEnabled
+                    )
+                }
         }
 
         /** Swaps a habit with the active habit above it (offset -1) or below it (offset 1). */
